@@ -1,0 +1,5 @@
+# Add this section to your trusted MCP client's Codex configuration.
+# This file is an example, not an automatically active connection.
+[mcp_servers.quiet_signal]
+command = "/Users/attilaerdei/Library/Application Support/Herd/config/nvm/versions/node/v24.14.0/bin/node"
+args = ["/Users/attilaerdei/Muzsika/DE/to_move_fwd/calendar/scripts/mcp-stdio.mjs"]

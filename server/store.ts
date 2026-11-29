@@ -24,13 +24,15 @@ export async function seed(db: any, owner: string) {
   const statements = initialEntries.map(({ id, ...data }) =>
     db
       .prepare(
-        'INSERT OR IGNORE INTO calendar_entries (owner,id,version,data,updated_at) SELECT ?,?,1,?,? WHERE NOT EXISTS (SELECT 1 FROM calendar_initialized WHERE owner=?)',
+        'INSERT INTO calendar_entries (owner,id,version,data,updated_at) SELECT ?,?,1,?,? WHERE NOT EXISTS (SELECT 1 FROM calendar_initialized WHERE owner=?) ON CONFLICT DO NOTHING',
       )
       .bind(owner, id, JSON.stringify(data), now, owner),
   );
   statements.push(
     db
-      .prepare('INSERT OR IGNORE INTO calendar_initialized (owner) VALUES (?)')
+      .prepare(
+        'INSERT INTO calendar_initialized (owner) VALUES (?) ON CONFLICT DO NOTHING',
+      )
       .bind(owner),
   );
   await db.batch(statements);

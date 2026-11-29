@@ -28,11 +28,13 @@ yarn-error.log*
 
 # Local environment and keys
 .env*
+!.env.example
 .dev.vars*
 *.pem
 
 # Checkout-local tool state
 /.wrangler/
+/.vercel/
 /.sites-runtime/
 
 # Workspace scaffolding and publication archives

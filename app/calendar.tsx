@@ -72,6 +72,10 @@ export default function Calendar() {
     try {
       const response = await fetch('/api/entries', { cache: 'no-store' });
       const data = await response.json();
+      if (response.status === 401 && data.signIn) {
+        window.location.assign(data.signIn);
+        return;
+      }
       if (!response.ok)
         throw new Error(data.error || 'Could not load the calendar.');
       setEntries(data.entries);

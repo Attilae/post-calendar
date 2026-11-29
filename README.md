@@ -40,7 +40,7 @@ The local configuration is provided but has **not been registered in your MCP cl
 
 - `app/`: React interface and responsive styles.
 - `lib/`: shared presentation helpers, validation, and initial schedule.
-- `server/`: Worker HTTP handler, MCP tools, and shared persistence operations.
+- `server/`: shared HTTP handler (`worker.ts`, Sites entry), Vercel entry (`vercel.ts`, `auth.ts`, `postgres.ts`), MCP tools, and persistence operations.
 - `scripts/`: build, local SQLite adapter, development server, and stdio transport.
 - `drizzle/`: versioned schema-only D1 migration.
 - `tests/`: integration tests against SQLite and the built Worker.
@@ -51,8 +51,8 @@ The local configuration is provided but has **not been registered in your MCP cl
 ```sh
 npm run format
 npm run typecheck
-npm run build
-npm test
+npm run build:vercel   # also runs npm run build
+npm test               # needs both builds
 ```
 
 Use two-space indentation and Prettier. Tests cover validation, calendar layout dates, authentication, origin checks, ownership, shared browser/MCP CRUD, stale edits, one-time seeding, and stdio protocol output. Rebuild before testing changed server code.
@@ -65,6 +65,20 @@ Use two-space indentation and Prettier. Tests cover validation, calendar layout 
 - Later photo/visual/recommendation suggestions are optional ideas.
 
 Times are planning suggestions, not audience-tested best times. No earlier posts are assumed to have been published.
+
+## Deploy to Vercel
+
+The Vercel build (`npm run build:vercel`) writes a [Build Output API](https://vercel.com/docs/build-output-api) bundle to `.vercel/output`. One Edge Function serves the UI, `/api/entries`, `/login` and the hosted `/mcp` endpoint. Data lives in **Neon Postgres**. Tables are created automatically on first use. Vercel has one owner: you sign in with a password, and MCP clients use a bearer token. The Sites `oai-authenticated-user-id` header is ignored there.
+
+1. Import the repository in Vercel, or run `vercel link` in this directory. `vercel.json` sets the install and build commands; keep Framework Preset = *Other*. Use Node 24 (from `engines`).
+2. Storage → add **Neon** from the Marketplace and connect it to the project. This sets `DATABASE_URL`.
+3. Settings → Environment Variables (see `.env.example`):
+   - `CALENDAR_PASSWORD`: your sign-in password. Use a long one: there is no lockout, only a short delay after a wrong attempt.
+   - `SESSION_SECRET`: at least 32 random characters (`openssl rand -base64 48`). Changing it signs everyone out.
+   - `MCP_TOKEN`: bearer token for `/mcp` (`openssl rand -base64 32`).
+4. Deploy: `vercel deploy --prod`, or push to the connected branch.
+
+Visit `/logout` to sign out. Hosted MCP: `POST https://<your-domain>/mcp` with `Authorization: Bearer <MCP_TOKEN>` (JSON-RPC over HTTP, same four tools). Local SQLite, Sites D1 and Vercel Postgres are separate stores and are not synchronized.
 
 ## Hosting and verification status
 

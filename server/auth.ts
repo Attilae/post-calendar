@@ -92,3 +92,36 @@ export async function hasBearer(
     ?.match(/^Bearer\s+(.+)$/i)?.[1];
   return !!given && (await secretsMatch(secret, given.trim(), token));
 }
+
+// Stateless signed tokens: `<base64url JSON>.<base64url HMAC>`. `kind`
+// separates token types so one can never be replayed as another.
+export async function seal(secret: string, kind: string, payload: object) {
+  const body = b64url(
+    encoder.encode(JSON.stringify(payload)).buffer as ArrayBuffer,
+  );
+  return `${body}.${b64url(await sign(secret, kind + ':' + body))}`;
+}
+export async function unseal<T = any>(
+  secret: string,
+  kind: string,
+  token: string | null | undefined,
+): Promise<T | null> {
+  const match = token?.match(/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
+  if (!match) return null;
+  try {
+    const valid = await crypto.subtle.verify(
+      'HMAC',
+      await key(secret),
+      fromB64url(match[2]),
+      encoder.encode(kind + ':' + match[1]),
+    );
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(fromB64url(match[1])));
+    if (typeof payload.exp === 'number' && payload.exp < Date.now() / 1000)
+      return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+export const signatureOf = (token: string) => token.split('.')[1] ?? '';

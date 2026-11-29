@@ -2,6 +2,7 @@
 // Storage: Neon Postgres. Auth: one owner, password login + MCP bearer token.
 import { handle, headers } from './worker';
 import { neonDatabase } from './postgres';
+import { handleOAuth, hasAccessToken, resourceMetadataUrl } from './oauth';
 import {
   clearCookie,
   hasBearer,
@@ -73,6 +74,9 @@ export default async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const secure = url.protocol === 'https:';
 
+  const oauth = await handleOAuth(request, url, { secret, password });
+  if (oauth) return oauth;
+
   if (url.pathname === '/login') {
     if (request.method === 'GET') return page(loginPage());
     if (request.method !== 'POST')
@@ -112,7 +116,8 @@ export default async function handler(request: Request): Promise<Response> {
 
   const isMcp = url.pathname === '/mcp';
   const authenticated = isMcp
-    ? await hasBearer(request, secret, mcpToken)
+    ? (await hasAccessToken(request, secret)) ||
+      (await hasBearer(request, secret, mcpToken))
     : await hasSession(request, secret);
   if (isMcp && !authenticated)
     return Response.json(
@@ -121,7 +126,13 @@ export default async function handler(request: Request): Promise<Response> {
         id: null,
         error: { code: -32001, message: 'Unauthorized' },
       },
-      { status: 401, headers: { ...headers, 'WWW-Authenticate': 'Bearer' } },
+      {
+        status: 401,
+        headers: {
+          ...headers,
+          'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl(url.origin)}"`,
+        },
+      },
     );
   if (injected) db = injected;
   else if (!db || dbUrl !== databaseUrl) {

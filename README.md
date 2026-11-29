@@ -78,7 +78,12 @@ The Vercel build (`npm run build:vercel`) writes a [Build Output API](https://ve
    - `MCP_TOKEN`: bearer token for `/mcp` (`openssl rand -base64 32`).
 4. Deploy: `vercel deploy --prod`, or push to the connected branch.
 
-Visit `/logout` to sign out. Hosted MCP: `POST https://<your-domain>/mcp` with `Authorization: Bearer <MCP_TOKEN>` (JSON-RPC over HTTP, same four tools). Local SQLite, Sites D1 and Vercel Postgres are separate stores and are not synchronized.
+Visit `/logout` to sign out.
+
+Hosted MCP lives at `https://<your-domain>/mcp` (JSON-RPC over HTTP, same four tools). It accepts two kinds of credentials:
+
+- **OAuth (ChatGPT and other connector UIs):** add the server URL with Authentication = OAuth and leave the client fields empty. The client discovers `/.well-known/oauth-protected-resource`, registers itself at `/register`, and sends you to `/authorize`, where you approve with the calendar password. Codes and tokens are stateless, signed with `SESSION_SECRET`: access tokens last 1 hour and refresh tokens 90 days. Rotating `SESSION_SECRET` revokes every connected client.
+- **Static bearer token:** `Authorization: Bearer <MCP_TOKEN>`, for clients that let you set headers. Local SQLite, Sites D1 and Vercel Postgres are separate stores and are not synchronized.
 
 ## Hosting and verification status
 

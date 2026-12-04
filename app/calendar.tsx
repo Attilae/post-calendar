@@ -65,6 +65,8 @@ export default function Calendar() {
   const [formError, setFormError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notice, setNotice] = useState('');
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const helpDialog = useRef<HTMLDialogElement>(null);
 
@@ -155,6 +157,34 @@ export default function Calendar() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+  async function moveEntry(id: string, date: string) {
+    const entry = entries.find((e) => e.id === id);
+    if (!entry || entry.date === date) return;
+    const previous = entries;
+    setEntries((list) => list.map((e) => (e.id === id ? { ...e, date } : e)));
+    try {
+      const response = await fetch('/api/entries', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: entry.id,
+          version: entry.version,
+          changes: { date },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || 'Could not move this plan.');
+      setNotice(
+        `Moved to ${labelDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}`,
+      );
+      await load();
+    } catch (e) {
+      setEntries(previous);
+      setError(e instanceof Error ? e.message : 'Could not move this plan.');
+      load();
     }
   }
   function moveMonth(step: number) {
@@ -367,7 +397,32 @@ export default function Calendar() {
                     {calendarDays(month).map((date) => (
                       <div
                         key={date}
-                        className={`day ${date.startsWith(month) ? '' : 'outside'} ${date === today ? 'current' : ''}`}
+                        className={`day ${date.startsWith(month) ? '' : 'outside'} ${date === today ? 'current' : ''} ${dragging && dropTarget === date ? 'drop-target' : ''}`}
+                        onDoubleClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button'))
+                            return;
+                          open(undefined, date);
+                        }}
+                        onDragOver={(e) => {
+                          if (!dragging) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dropTarget !== date) setDropTarget(date);
+                        }}
+                        onDragLeave={(e) => {
+                          if (
+                            !e.currentTarget.contains(e.relatedTarget as Node)
+                          )
+                            setDropTarget((t) => (t === date ? null : t));
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const id =
+                            e.dataTransfer.getData('text/plain') || dragging;
+                          setDragging(null);
+                          setDropTarget(null);
+                          if (id) moveEntry(id, date);
+                        }}
                       >
                         <button
                           className="day-number"
@@ -385,7 +440,20 @@ export default function Calendar() {
                               return (
                                 <button
                                   key={entry.id}
-                                  className={`event ${entry.format.toLowerCase()} ${['Posted', 'Skipped'].includes(entry.status) ? 'finished' : ''}`}
+                                  className={`event ${entry.format.toLowerCase()} ${['Posted', 'Skipped'].includes(entry.status) ? 'finished' : ''} ${dragging === entry.id ? 'dragging' : ''}`}
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.setData(
+                                      'text/plain',
+                                      entry.id,
+                                    );
+                                    e.dataTransfer.effectAllowed = 'move';
+                                    setDragging(entry.id);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDragging(null);
+                                    setDropTarget(null);
+                                  }}
                                   onClick={() => open(entry)}
                                   aria-label={`${entry.title}, ${entry.format}, ${entry.date}, ${entry.status}`}
                                 >

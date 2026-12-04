@@ -553,6 +553,19 @@ select {
 .event.finished {
   opacity: 0.55;
 }
+.event[draggable='true'] {
+  cursor: grab;
+}
+.event[draggable='true']:active {
+  cursor: grabbing;
+}
+.event.dragging {
+  opacity: 0.35;
+}
+.day.drop-target {
+  background: #2a3526;
+  box-shadow: inset 0 0 0 1px #9bb27f;
+}
 .calendar-footer {
   display: flex;
   justify-content: space-between;

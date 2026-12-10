@@ -65,7 +65,9 @@ export async function operate(
       entries: results
         .map(unpack)
         .sort((a: any, b: any) =>
-          (a.date + a.time).localeCompare(b.date + b.time),
+          ((a.date ?? '9999-12-31') + a.time).localeCompare(
+            (b.date ?? '9999-12-31') + b.time,
+          ),
         ),
     };
   }

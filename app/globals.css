@@ -663,6 +663,106 @@ select {
   align-items: center;
   padding: 18px 0;
 }
+.ideas-panel {
+  margin-top: 26px;
+  padding: 16px;
+  border: 1px dashed #3a4535;
+  border-radius: 5px;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.ideas-panel.drop-target {
+  border-color: #9bb27f;
+  background: #1f281c;
+}
+.ideas-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.ideas-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  font-weight: 400;
+}
+.ideas-title > span {
+  font-family: monospace;
+  font-size: 10px;
+  color: #85977c;
+}
+.ideas-hint,
+.ideas-empty {
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+.ideas-empty {
+  margin: 10px 0 0;
+}
+.idea-form {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.idea-form input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #3d4837;
+  background: #131a14;
+  color: var(--text);
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 7px 9px;
+}
+.idea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px 9px;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.4;
+  border-radius: 4px;
+  border-left: 2px solid;
+  background: #1f261e;
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+.idea:active {
+  cursor: grabbing;
+}
+.idea:hover {
+  filter: brightness(1.18);
+}
+.idea svg {
+  flex: none;
+}
+.idea.reel {
+  border-color: var(--reel);
+  color: #e8d4a9;
+}
+.idea.photo {
+  border-color: var(--photo);
+  color: #c7dbbe;
+}
+.idea.story {
+  border-color: var(--story);
+  color: #c7cce8;
+}
+.idea.carousel {
+  border-color: var(--carousel);
+  color: #b9d8d5;
+}
+.idea.dragging {
+  opacity: 0.35;
+}
 .past-note {
   color: var(--muted);
   font-size: 10px;
@@ -791,6 +891,9 @@ select {
   color: #bbc7b4;
   font-size: 11px;
   margin-bottom: 17px;
+}
+.editor input:disabled {
+  opacity: 0.4;
 }
 .editor input:not([type='checkbox']),
 .editor textarea,
@@ -962,7 +1065,8 @@ select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 28px;
   }
-  .rail-title {
+  .rail-title,
+  .ideas-panel {
     grid-column: 1/-1;
   }
   .rhythm {

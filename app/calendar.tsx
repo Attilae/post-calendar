@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Film,
   Image as ImageIcon,
+  Lightbulb,
   Layers,
   List,
   Music2,
@@ -37,7 +38,9 @@ const labelDate = (
   new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(
     new Date(`${date}T12:00:00Z`),
   );
-const empty = (date: string): EntryInput => ({
+type Scheduled = Entry & { date: string };
+const isScheduled = (entry: Entry): entry is Scheduled => entry.date !== null;
+const empty = (date: string | null): EntryInput => ({
   title: '',
   date,
   time: '19:00',
@@ -67,6 +70,8 @@ export default function Calendar() {
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [ideaTitle, setIdeaTitle] = useState('');
+  const [addingIdea, setAddingIdea] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const helpDialog = useRef<HTMLDialogElement>(null);
 
@@ -107,7 +112,7 @@ export default function Calendar() {
     }
   }, [notice]);
 
-  function open(entry?: Entry, date = today) {
+  function open(entry?: Entry, date: string | null = today) {
     setEditing(entry ?? null);
     setForm(
       entry
@@ -148,7 +153,7 @@ export default function Calendar() {
       if (!response.ok)
         throw new Error(data.error || 'Could not save your changes.');
       dialog.current?.close();
-      setMonth(form.date.slice(0, 7));
+      if (form.date) setMonth(form.date.slice(0, 7));
       await load();
       setNotice(remove ? 'Entry removed' : 'Saved to your calendar');
     } catch (e) {
@@ -159,7 +164,65 @@ export default function Calendar() {
       setSaving(false);
     }
   }
-  async function moveEntry(id: string, date: string) {
+  async function addIdea() {
+    const title = ideaTitle.trim();
+    if (!title) return;
+    setAddingIdea(true);
+    try {
+      const response = await fetch('/api/entries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...empty(null), title }),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || 'Could not save this idea.');
+      setIdeaTitle('');
+      await load();
+      setNotice('Idea kept for later');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save this idea.');
+    } finally {
+      setAddingIdea(false);
+    }
+  }
+  function dragProps(entry: Entry) {
+    return {
+      draggable: true,
+      onDragStart: (e: React.DragEvent) => {
+        e.dataTransfer.setData('text/plain', entry.id);
+        e.dataTransfer.effectAllowed = 'move';
+        setDragging(entry.id);
+      },
+      onDragEnd: () => {
+        setDragging(null);
+        setDropTarget(null);
+      },
+    };
+  }
+  function dropProps(date: string | null) {
+    const key = date ?? 'ideas';
+    return {
+      onDragOver: (e: React.DragEvent) => {
+        if (!dragging) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (dropTarget !== key) setDropTarget(key);
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node))
+          setDropTarget((t) => (t === key ? null : t));
+      },
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        const id = e.dataTransfer.getData('text/plain') || dragging;
+        setDragging(null);
+        setDropTarget(null);
+        if (id) moveEntry(id, date);
+      },
+    };
+  }
+  async function moveEntry(id: string, date: string | null) {
     const entry = entries.find((e) => e.id === id);
     if (!entry || entry.date === date) return;
     const previous = entries;
@@ -178,7 +241,9 @@ export default function Calendar() {
       if (!response.ok)
         throw new Error(data.error || 'Could not move this plan.');
       setNotice(
-        `Moved to ${labelDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}`,
+        date
+          ? `Moved to ${labelDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}`
+          : 'Moved to your ideas',
       );
       await load();
     } catch (e) {
@@ -203,15 +268,17 @@ export default function Calendar() {
     a.click();
     URL.revokeObjectURL(url);
   }
-  const filtered = entries.filter(
+  const scheduled = entries.filter(isScheduled);
+  const ideas = entries.filter((e) => e.date === null);
+  const filtered = scheduled.filter(
     (e) => filter === 'All formats' || e.format === filter,
   );
   const monthEntries = filtered.filter((e) => e.date.startsWith(month));
-  const upcoming = entries
+  const upcoming = scheduled
     .filter((e) => active(e) && e.date >= today)
     .slice(0, 4);
   const next = upcoming.find((e) => !e.optional) ?? upcoming[0];
-  const pastOpen = entries.filter((e) => active(e) && e.date < today).length;
+  const pastOpen = scheduled.filter((e) => active(e) && e.date < today).length;
   const plannedCount = monthEntries.filter(
     (e) => active(e) && !e.optional,
   ).length;
@@ -403,26 +470,7 @@ export default function Calendar() {
                             return;
                           open(undefined, date);
                         }}
-                        onDragOver={(e) => {
-                          if (!dragging) return;
-                          e.preventDefault();
-                          e.dataTransfer.dropEffect = 'move';
-                          if (dropTarget !== date) setDropTarget(date);
-                        }}
-                        onDragLeave={(e) => {
-                          if (
-                            !e.currentTarget.contains(e.relatedTarget as Node)
-                          )
-                            setDropTarget((t) => (t === date ? null : t));
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const id =
-                            e.dataTransfer.getData('text/plain') || dragging;
-                          setDragging(null);
-                          setDropTarget(null);
-                          if (id) moveEntry(id, date);
-                        }}
+                        {...dropProps(date)}
                       >
                         <button
                           className="day-number"
@@ -441,19 +489,7 @@ export default function Calendar() {
                                 <button
                                   key={entry.id}
                                   className={`event ${entry.format.toLowerCase()} ${['Posted', 'Skipped'].includes(entry.status) ? 'finished' : ''} ${dragging === entry.id ? 'dragging' : ''}`}
-                                  draggable
-                                  onDragStart={(e) => {
-                                    e.dataTransfer.setData(
-                                      'text/plain',
-                                      entry.id,
-                                    );
-                                    e.dataTransfer.effectAllowed = 'move';
-                                    setDragging(entry.id);
-                                  }}
-                                  onDragEnd={() => {
-                                    setDragging(null);
-                                    setDropTarget(null);
-                                  }}
+                                  {...dragProps(entry)}
                                   onClick={() => open(entry)}
                                   aria-label={`${entry.title}, ${entry.format}, ${entry.date}, ${entry.status}`}
                                 >
@@ -582,6 +618,65 @@ export default function Calendar() {
             {!loading && !upcoming.length && (
               <p className="muted">Your next idea can go here.</p>
             )}
+            <section
+              className={`ideas-panel ${dragging && dropTarget === 'ideas' ? 'drop-target' : ''}`}
+              aria-label="Unscheduled ideas"
+              {...dropProps(null)}
+            >
+              <div className="ideas-title">
+                <h2>
+                  <Lightbulb size={15} /> Ideas
+                </h2>
+                <span>{ideas.length.toString().padStart(2, '0')}</span>
+              </div>
+              <p className="ideas-hint">
+                No date yet. Drag one onto a day when it feels right.
+              </p>
+              <form
+                className="idea-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addIdea();
+                }}
+              >
+                <input
+                  value={ideaTitle}
+                  maxLength={140}
+                  onChange={(e) => setIdeaTitle(e.target.value)}
+                  placeholder="Something not to forget…"
+                  aria-label="New idea"
+                  disabled={addingIdea}
+                />
+                <button
+                  type="submit"
+                  className="icon-button"
+                  aria-label="Keep this idea"
+                  disabled={addingIdea || !ideaTitle.trim()}
+                >
+                  <Plus size={15} />
+                </button>
+              </form>
+              {ideas.map((entry) => {
+                const Icon = formatIcon[entry.format];
+                return (
+                  <button
+                    key={entry.id}
+                    className={`idea ${entry.format.toLowerCase()} ${dragging === entry.id ? 'dragging' : ''}`}
+                    {...dragProps(entry)}
+                    onClick={() => open(entry)}
+                    aria-label={`${entry.title}, ${entry.format}, unscheduled idea`}
+                  >
+                    <Icon size={12} />
+                    <span>{entry.title}</span>
+                  </button>
+                );
+              })}
+              {!loading && !ideas.length && (
+                <p className="ideas-empty">
+                  Nothing waiting. Drop a plan here to unschedule it.
+                </p>
+              )}
+            </section>
             <div className="rhythm">
               <span className="eyebrow">THIS MONTH</span>
               <div>
@@ -668,8 +763,9 @@ export default function Calendar() {
               Date
               <input
                 type="date"
-                required
-                value={form.date}
+                required={form.date !== null}
+                disabled={form.date === null}
+                value={form.date ?? ''}
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
               />
             </label>
@@ -717,6 +813,19 @@ export default function Calendar() {
               </select>
             </label>
           </div>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={form.date === null}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  date: e.target.checked ? null : (editing?.date ?? today),
+                })
+              }
+            />
+            <span>No date yet. Keep it in your ideas.</span>
+          </label>
           <label className="checkbox-label">
             <input
               type="checkbox"

@@ -53,6 +53,31 @@ test('validates real dates, local time, required title and safe reference links'
   assert.equal(calendarDays('2026-11')[0], '2026-10-26');
   assert.equal(calendarDays('2026-12').length, 42);
 });
+test('keeps unscheduled ideas without a date and schedules them later', async () => {
+  const { id, ...template } = initialEntries[0];
+  const created = await api('POST', {
+    ...template,
+    title: 'Someday idea',
+    date: null,
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.data.date, null);
+  const listed = (await api()).data.entries;
+  assert.equal(listed.at(-1).id, created.data.id);
+  const scheduled = await api('PATCH', {
+    id: created.data.id,
+    version: 1,
+    changes: { date: '2026-12-20' },
+  });
+  assert.equal(scheduled.data.date, '2026-12-20');
+  const back = await api('PATCH', {
+    id: created.data.id,
+    version: 2,
+    changes: { date: null },
+  });
+  assert.equal(back.data.date, null);
+  await api('DELETE', { id: created.data.id, version: 3 });
+});
 test('rejects unauthenticated and cross-origin writes', async () => {
   assert.equal((await api('GET', undefined, '')).status, 401);
   assert.equal(

@@ -11,7 +11,8 @@ export const dateSchema = z
 export const entrySchema = z
   .object({
     title: z.string().trim().min(1).max(140),
-    date: dateSchema,
+    // null = an unscheduled idea, kept until it gets a date.
+    date: dateSchema.nullable(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     format: z.enum(formats),
     status: z.enum(statuses),

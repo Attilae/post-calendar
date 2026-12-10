@@ -4,7 +4,11 @@ export const fields = {
     type: 'string',
     description: 'Short description of the planned content.',
   },
-  date: { type: 'string', description: 'YYYY-MM-DD in Europe/Budapest.' },
+  date: {
+    type: ['string', 'null'],
+    description:
+      'YYYY-MM-DD in Europe/Budapest, or null for an unscheduled idea kept in the Ideas panel.',
+  },
   time: { type: 'string', description: 'HH:mm, 24-hour Europe/Budapest time.' },
   format: { type: 'string', enum: ['Reel', 'Photo', 'Carousel', 'Story'] },
   status: {
